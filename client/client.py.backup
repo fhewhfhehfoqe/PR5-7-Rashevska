@@ -1,0 +1,54 @@
+import os
+import socket
+import ssl
+
+SERVER_HOST = "server"
+SERVER_PORT = 5000
+CA_FILE = os.environ.get("CA_FILE", "/certs/ca.crt")
+
+
+def main():
+    message = input("Enter a message for the server: ")
+
+    context = ssl.create_default_context(
+        ssl.Purpose.SERVER_AUTH,
+        cafile=CA_FILE,
+    )
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+
+    try:
+        with socket.create_connection(
+            (SERVER_HOST, SERVER_PORT),
+            timeout=5,
+        ) as raw_socket:
+            with context.wrap_socket(
+                raw_socket,
+                server_hostname=SERVER_HOST,
+            ) as client:
+                print(
+                    f"TLS established: {client.version()}",
+                    flush=True,
+                )
+                print(
+                    f"Server certificate verified for {SERVER_HOST}",
+                    flush=True,
+                )
+
+                client.sendall(message.encode("utf-8"))
+
+                response = client.recv(4096).decode(
+                    "utf-8",
+                    errors="replace",
+                )
+
+                print("Server response:")
+                print(response)
+
+    except (ssl.SSLError, socket.timeout, OSError) as error:
+        print(f"Connection failed: {error}")
+
+
+if __name__ == "__main__":
+    main()
